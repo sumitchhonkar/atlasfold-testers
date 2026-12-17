@@ -37,19 +37,55 @@ Web (the site in the phone's browser)
   all lower case, a longer password, scroll, go back, another button) until you get through.
 - Before you report that a setting does nothing, leave the screen it changes (back to the
   main screen), open that screen again and look. Many apps read settings only when a screen opens.
-- Budget: about 30 actions, then write the report. Use it: stop earlier only if the app
+- Budget: about 45 actions, then write the report. Use it: stop earlier only if the app
   crashes twice, or after 4 different attempts on the same blocked step.
 - Write everything under `results/<persona>/`. Nothing else.
 
-## What to check (adapt to your app)
-1. First launch and onboarding until the main screen.
-2. The persona's goal (personas.json, `goal`).
+## The app: Atlasfold
+Atlasfold is a travel journal and trip tracker for iPhone (bundle id com.annotated.faraway). It is
+installed and NOT running when you start: open it from the home screen. This is a test build with
+an in-memory fake backend and no analytics, so it works with no account.
+
+A new user's first run, in this order (the words in quotes are on the buttons):
+1. A splash, then **Welcome**: "Your world, already waiting." with two buttons, "Gather my travels"
+   (asks for the photo library, then scans it) and "I'll start fresh". The Simulator's photo library
+   may be empty: a scan that finds nothing is an empty state to judge, not a crash.
+2. **Setup** ("Make it yours"): "What should we call you?" (a name), "Home base" ("Choose your home base",
+   then a search field "Search for a town or country"), a row with currency, distances and colour
+   with a "Change" button, and "Take me home" to finish.
+3. **Home**. The tabs are **Home**, **World** and **You**. The main action is adding a trip
+   ("Add a trip": where, when and a cover). A trip then holds places, activities, bookings and expenses:
+   find them from the trip screen and try them.
+
+## What to check
+1. First launch through Setup to Home, with the persona's choices (a persona who refuses
+   permissions says No to photos and location: the app must still work).
+2. The persona's goal (personas.json, `goal`). The main task is: finish Setup, add one trip, and add
+   one thing to it (an activity, a place or an expense).
 3. Layout on THIS device: cut text, buttons hidden by the keyboard, notch or home bar,
-   large text sizes, dark mode contrast.
-4. Error and empty states: no network answer, empty lists, wrong input.
-5. Accessibility: when `screen.py` ends with an `accessibility check` line (controls with no
-   name, touch targets under 48 dp / 44 pt), look at those controls on the screenshot. Report
+   large text sizes, dark mode contrast, the Dynamic Island or home indicator covering a control.
+4. Empty and error states: an empty World map, a trip with nothing in it, a place search with no result,
+   a name field left empty, very long names, a trip that ends before it starts.
+5. Leave and come back: go to the home screen and reopen the app in the middle of a step.
+   Nothing the person typed should be lost.
+6. Accessibility: when `screen.py` ends with an `accessibility check` line (controls with no
+   name, touch targets under 44 pt), look at those controls on the screenshot. Report
    each kind once, with the screens where you saw it: minor, unless it stops a task.
+
+## By design: do not report these
+- The app is English only, portrait only and iPhone only in this version. Do not report untranslated
+  text, no right-to-left mirroring or a missing iPad layout. DO report how dates, numbers, currency
+  and keyboards behave with this device's language and region, and text that is cut off or overlaps.
+- Features that need Atlasfold's servers or the real Apple/Google services do not work in this test
+  build: signing in, syncing, buying Atlasfold Plus, place guides, flight status, widgets and share links.
+  A sign-in or purchase that cannot finish is expected. DO report if a paywall or sign-in screen is
+  confusing, cut off or has a dead button. Never complete a purchase, even if a sheet offers one.
+- Place search needs the network and may return nothing: say what you typed and what came back.
+
+## Reporting a crash
+If the app goes black and returns to the home screen, or `screen.py` says the app is no longer
+running, write down the exact step before it, and what was on screen. Relaunch once to see whether it
+repeats. Do not run any command that is not listed under Tools.
 
 ## Final report
 Write both files with the Write tool (writing through the shell is blocked).
