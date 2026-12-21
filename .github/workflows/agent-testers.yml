@@ -403,7 +403,13 @@ jobs:
           mkdir -p app && tar xzf app-ios.tgz -C app
       - name: Install tools (AXe, Pillow, Claude Code)
         run: |
-          brew install cameroncooke/axe/axe
+          # AXe 1.8.0, the last release before 2.0.0 (the tap's July commit). AXe 2.3.0 refuses every tap and key press
+          # on a hosted Mac ("display feed is stale", see results/axe-refusals.txt); the commands used here exist in 1.8.0.
+          brew tap cameroncooke/axe
+          git -C "$(brew --repository cameroncooke/axe)" fetch --quiet --unshallow 2>/dev/null || true
+          git -C "$(brew --repository cameroncooke/axe)" checkout --quiet 64a21aa
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install cameroncooke/axe/axe
+          axe --version
           npm install -g @anthropic-ai/claude-code
           python3 -m pip install --user --break-system-packages pillow
           for t in axe claude; do command -v $t >/dev/null || { echo "Missing after install: $t"; exit 1; }; done
