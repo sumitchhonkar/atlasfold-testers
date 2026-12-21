@@ -193,7 +193,7 @@ jobs:
   build-ios:
     needs: plan
     if: needs.plan.outputs.ios != '[]'
-    runs-on: [self-hosted, macOS, ARM64]   # own Mac, not GitHub's: see docs/self-hosted-mac.md
+    runs-on: ${{ vars.IOS_RUNNER || 'macos-26' }}   # GitHub's Mac (free in a public repo). Set repo variable IOS_RUNNER (e.g. xcode-27) to change
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -209,9 +209,10 @@ jobs:
         with: { node-version: 20 }
       - uses: actions/setup-java@v4   # Kotlin Multiplatform builds call Gradle from Xcode
         with: { distribution: temurin, java-version: "17" }
-      # Self-hosted: no sudo, no xcode-select. The Xcode the runner user already selected is used.
-      - name: Xcode in use
-        run: xcodebuild -version
+      - name: Xcode and disk in use
+        run: |
+          xcodebuild -version
+          df -h /
       - uses: actions/cache@v4
         with:
           path: |
@@ -383,11 +384,11 @@ jobs:
 
   ios:
     needs: [plan, build-ios]
-    runs-on: [self-hosted, macOS, ARM64]   # own Mac, not GitHub's: see docs/self-hosted-mac.md
+    runs-on: ${{ vars.IOS_RUNNER || 'macos-26' }}   # GitHub's Mac (free in a public repo). Set repo variable IOS_RUNNER (e.g. xcode-27) to change
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 1   # one Mac, one Simulator at a time
+      max-parallel: 1   # one Simulator at a time
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.ios) }}
     steps:
@@ -400,16 +401,13 @@ jobs:
         run: |
           openssl enc -d -aes-256-cbc -pbkdf2 -in app-ios.tgz.enc -out app-ios.tgz -pass env:ARTIFACT_PASSPHRASE
           mkdir -p app && tar xzf app-ios.tgz -C app
-      # Self-hosted: nothing is installed or changed on the Mac by a run. The tools are installed once, by hand.
-      - name: Xcode in use
-        run: xcodebuild -version
-      - name: Tools present (AXe, Pillow, Claude Code)
+      - name: Install tools (AXe, Pillow, Claude Code)
         run: |
-          missing=""
-          command -v axe >/dev/null    || missing="$missing axe (brew install cameroncooke/axe/axe)"
-          command -v claude >/dev/null || missing="$missing claude (npm install -g @anthropic-ai/claude-code)"
-          python3 -c "import PIL" 2>/dev/null || missing="$missing pillow (python3 -m pip install --user pillow)"
-          [ -z "$missing" ] || { echo "Missing on this runner:$missing"; exit 1; }
+          brew install cameroncooke/axe/axe
+          npm install -g @anthropic-ai/claude-code
+          python3 -m pip install --user --break-system-packages pillow
+          for t in axe claude; do command -v $t >/dev/null || { echo "Missing after install: $t"; exit 1; }; done
+          python3 -c "import PIL" || { echo "Missing after install: pillow"; exit 1; }
 
       # Self-hosted: no /etc/hosts or pf edits (they are system-wide and are never undone). Run with block_hosts=""
       # (scripts/ios/run_agent.sh stops when a listed host is reachable). Analytics stay off in the app build instead.
