@@ -440,6 +440,11 @@ jobs:
             d com.apple.Preferences $k -bool YES; d com.apple.keyboard.preferences $k -bool YES
           done
           xcrun simctl shutdown "$UDID" && xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b >/dev/null
+          # AXe refuses every input while the Simulator's display has made no frame for 1 s ("display feed is stale"
+          # in its receipts): a headless boot attaches no display. Open the Simulator app on this device so one is.
+          open -a Simulator --args -CurrentDeviceUDID "$UDID"
+          sleep 8
+          axe doctor --udid "$UDID" || true
 
       - name: Bug report to reproduce
         if: inputs.bug_report != ''
