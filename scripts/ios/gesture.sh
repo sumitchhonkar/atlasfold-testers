@@ -4,6 +4,20 @@
 #   gesture.sh back (left-edge swipe) | dismiss-sheet | enter | home | open | relaunch | url URL
 set -euo pipefail
 : "${UDID:?UDID missing}" "${APP_ID:?APP_ID missing}"
+# AXe refuses an input when something else is at the point or the screen is still moving. Wait and try again, up
+# to 3 times. After the last refusal, keep what AXe sees on the screen in results/ (encrypted with the rest, never
+# printed: the workflow's logs are public).
+axe() {
+  local n out
+  for n in 1 2 3; do
+    if out=$(command axe "$@" 2>&1); then [ -z "$out" ] || printf '%s\n' "$out"; return 0; fi
+    case "$out" in *"input was refused"*) sleep 1 ;; *) printf '%s\n' "$out" >&2; return 1 ;; esac
+  done
+  mkdir -p results
+  { echo "== axe $*"; echo "$out"; command axe describe-ui --udid "$UDID" 2>&1 | head -c 30000; echo; } >> results/axe-refusals.txt || true
+  printf '%s\n' "$out" >&2
+  return 1
+}
 size() {
   W=$(cat "${RUNNER_TEMP:-/tmp}/width_points" 2>/dev/null || echo 390)
   H=$(python3 -c "import glob,os;from PIL import Image
