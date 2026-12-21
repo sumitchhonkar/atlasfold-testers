@@ -51,6 +51,13 @@ claude -p "Read $BRIEF and personas.json, then do the mission until the final re
   --tools "$AGENT_TOOLS" --allowedTools "Bash(bash scripts/ios/gesture.sh:*),Bash(python3 scripts/ios/screen.py:*),Bash(python3 scripts/ios/type.py:*),Bash(sleep:*),Bash(ls:*),Bash(mkdir:*),Read(AGENT_BRIEF.md),Read(briefs/**),Read(personas.json),Read(bug_report.md),Read(results/**),Write(./results/**),Edit(./results/**)" \
   > results/agent-output.json 2> results/agent-errors.txt
 CODE=$?
+# Keep the agent's own step-by-step transcript with the results (encrypted like the rest), to see why a tool
+# call was refused. The workflow's logs are public: nothing from it is printed here.
+SID=$(python3 -c "import json;print(json.load(open('results/agent-output.json')).get('session_id',''))" 2>/dev/null || true)
+if [ -n "$SID" ]; then
+  T=$(find "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects" -name "$SID.jsonl" 2>/dev/null | head -1)
+  [ -n "$T" ] && cp "$T" results/agent-transcript.jsonl || true
+fi
 python3 scripts/agent_status.py results/agent-output.json results/agent-errors.txt "$PERSONA" || true
 if [ -n "$REC" ]; then
   kill -INT "$REC" 2>/dev/null
