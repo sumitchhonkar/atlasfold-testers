@@ -7,7 +7,16 @@ UDID, t = os.environ["UDID"], sys.argv[1]
 
 
 def axe(*a):
-    return subprocess.run(["axe", *a, "--udid", UDID], capture_output=True, text=True)
+    r = subprocess.run(["axe", *a, "--udid", UDID], capture_output=True, text=True)
+    if r.returncode:
+        # Keep why it failed in results/ (encrypted with the rest, never printed: the workflow's logs are public):
+        # the full output, then the same call again with AXe's full receipt (--verbose).
+        v = subprocess.run(["axe", *a, "--udid", UDID, "--verbose"], capture_output=True, text=True)
+        os.makedirs("results", exist_ok=True)
+        with open("results/axe-refusals.txt", "a", encoding="utf-8") as f:
+            f.write(f"== type.py: axe {' '.join(a)[:200]}\n{(r.stderr or r.stdout)[-2000:]}\n"
+                    f"-- receipt (--verbose, exit {v.returncode}):\n{(v.stdout + v.stderr)[-20000:]}\n")
+    return r
 
 
 axe("key-combo", "--modifiers", "227", "--key", "4")   # Cmd+A

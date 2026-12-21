@@ -8,13 +8,26 @@ set -euo pipefail
 # to 3 times. After the last refusal, keep what AXe sees on the screen in results/ (encrypted with the rest, never
 # printed: the workflow's logs are public).
 axe() {
-  local n out
+  local n out out2 a prev x="" y="" at=""
   for n in 1 2 3; do
     if out=$(command axe "$@" 2>&1); then [ -z "$out" ] || printf '%s\n' "$out"; return 0; fi
     case "$out" in *"input was refused"*) sleep 1 ;; *) printf '%s\n' "$out" >&2; return 1 ;; esac
   done
+  # One more try, with AXe's full receipt (--verbose): it says why the input was refused.
   mkdir -p results
-  { echo "== axe $*"; echo "$out"; command axe describe-ui --udid "$UDID" 2>&1 | head -c 30000; echo; } >> results/axe-refusals.txt || true
+  if out2=$(command axe "$@" --verbose 2>&1); then
+    { echo "== axe $* (done on the 4th try, with --verbose)"; echo "$out2" | head -c 20000; echo; } >> results/axe-refusals.txt || true
+    echo "done on the 4th try: $1"
+    return 0
+  fi
+  for a in "$@"; do case "$prev" in -x) x=$a ;; -y) y=$a ;; esac; prev=$a; done
+  [ -z "$x" ] || [ -z "$y" ] || at=$(command axe describe-ui --point "$x,$y" --udid "$UDID" 2>&1 | head -c 4000 || true)
+  {
+    echo "== axe $*"; echo "$out"
+    echo "-- receipt (--verbose):"; echo "$out2" | head -c 20000
+    [ -z "$at" ] || { echo "-- element at the point ($x,$y):"; echo "$at"; }
+    echo "-- screen tree:"; command axe describe-ui --udid "$UDID" 2>&1 | head -c 60000; echo
+  } >> results/axe-refusals.txt || true
   printf '%s\n' "$out" >&2
   return 1
 }
