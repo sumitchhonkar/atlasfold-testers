@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds an iOS Simulator .app (arm64, unsigned) for any supported framework.
+# Builds an iOS Simulator .app (arm64, no certificate needed) for any supported framework.
 # Usage: bash scripts/build/ios.sh <app dir> <framework|auto>
 # Env (optional): BUILD_COMMAND + ARTIFACT (custom build or prebuilt .app), IOS_SCHEME,
 #   BUILD_ARGS / BUILD_ARGS_SECRET (extra arguments for the automatic build: scripts/build/args.sh)
@@ -25,9 +25,12 @@ d=json.load(sys.stdin);d=d.get('workspace') or d.get('project');sc=d['schemes']
 base=os.path.splitext(os.path.basename(sys.argv[1]))[0]
 print(base if base in sc else sc[0])" "$c")}
   echo "Scheme: $s"
+  # Signed ad hoc ("-": no account, team or certificate). Unsigned, the app has no entitlements and every Keychain
+  # call fails (-34018, "A required entitlement is not present"), which stopped Atlasfold's photo scan.
   q xcodebuild "$@" -scheme "$s" -configuration "${IOS_CONFIGURATION:-Release}" -sdk iphonesimulator \
     -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
-    EXCLUDED_ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO ${BUILD_ARGV[@]+"${BUILD_ARGV[@]}"} build || fail
+    EXCLUDED_ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- \
+    ${BUILD_ARGV[@]+"${BUILD_ARGV[@]}"} build || fail
   OUT=$(find "$RUNNER_TEMP/dd/Build/Products" -maxdepth 2 -path '*iphonesimulator/*.app' -not -name '*Tests*' | head -1)
 }
 
